@@ -1,0 +1,61 @@
+// =====================================================================
+// AI-Gespräch · Setup-Ausführung für Paper Trading
+// =====================================================================
+// Dieses Skript setzt EINEN Trade pro Chart um, basierend auf den vom
+// A/B/Judge-System ausgearbeiteten Werten (Einstiegsbereich, Stop,
+// Kursziel, Positionsgröße). Es ist bewusst für TradingViews eigenes
+// Paper-Trading-Konto gedacht — es führt KEINE echten Trades bei einem
+// externen Broker aus.
+//
+// ANWENDUNG:
+// 1. Auf dem Chart der jeweiligen Aktie öffnen (z.B. NVDA-Chart).
+// 2. Dieses Skript hinzufügen ("Strategie zum Chart hinzufügen").
+// 3. In den Skript-Einstellungen (Zahnrad) die 5 Werte für GENAU
+//    diese Aktie eintragen (siehe Tabelle unten).
+// 4. Strategie-Tester-Tab prüfen: Positionsgröße und Trades sollten
+//    dort erscheinen. Für Paper Trading: "Trading-Panel" öffnen und
+//    das Skript mit deinem Paper-Konto verbinden.
+// 5. Für jede der 4 Aktien einen eigenen Chart-Tab mit eigenen Werten.
+//
+// WERTE AUS DEM REPORT (2026-08-29):
+//   NVDA:  Entry 214-220 | Stop 208   | Ziel 245 | Menge 1.72
+//   AMD:   Entry 470-486 | Stop 471   | Ziel 540 | Menge 0.78
+//   CRWD:  Entry 210-220 | Stop 213.5 | Ziel 250 | Menge 1.72
+//   TSLA:  Entry 330-340 | Stop 315   | Ziel 375 | Menge 1.11
+// =====================================================================
+
+//@version=5
+strategy("AI-Gespräch Setup", overlay=true, default_qty_type=strategy.fixed,
+     default_qty_value=1, calc_on_every_tick=true)
+
+// ---- Einstellbare Werte: pro Aktie in den Skript-Einstellungen anpassen ----
+entryLow   = input.float(214.0, "Einstieg von")
+entryHigh  = input.float(220.0, "Einstieg bis")
+stopLoss   = input.float(208.0, "Stop-Loss")
+target     = input.float(245.0, "Kursziel")
+qty        = input.float(1.72, "Positionsgröße (Stück, Bruchteile erlaubt)")
+onlyOnce   = input.bool(true, "Nur EINEN Einstieg auslösen (empfohlen)")
+
+// ---- Zustand: verhindert Mehrfacheinstiege, wenn onlyOnce aktiv ----
+var bool alreadyEntered = false
+
+inEntryZone = close >= entryLow and close <= entryHigh
+canEnter = inEntryZone and strategy.position_size == 0 and (not onlyOnce or not alreadyEntered)
+
+if canEnter
+    strategy.entry("Long", strategy.long, qty=qty)
+    alreadyEntered := true
+
+// Stop-Loss und Kursziel als Bracket auf die offene Position
+if strategy.position_size > 0
+    strategy.exit("Exit", "Long", stop=stopLoss, limit=target)
+
+// ---- Visualisierung der Level auf dem Chart ----
+plot(entryLow, "Einstieg von", color=color.new(color.blue, 0), style=plot.style_linebr)
+plot(entryHigh, "Einstieg bis", color=color.new(color.blue, 0), style=plot.style_linebr)
+plot(stopLoss, "Stop-Loss", color=color.new(color.red, 0), style=plot.style_linebr)
+plot(target, "Kursziel", color=color.new(color.green, 0), style=plot.style_linebr)
+
+// ---- Optionaler Alert, falls du lieber manuell im Paper-Konto bestätigst ----
+alertcondition(canEnter, title="Einstieg erreicht",
+     message="Kurs im Einstiegsbereich – Long-Einstieg gemäß AI-Gespräch-Setup prüfen.")
